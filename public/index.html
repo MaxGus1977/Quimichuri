@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventario del Laboratorio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" type="text/css" href="styles.css" />
+</head>
+<body>
+  <h1>Inventario del Laboratorio</h1>
+  <h2>🔍 Buscador General del Inventario</h2>
+
+  <div class="search-container">
+    <input type="text" id="busquedaGeneral" placeholder="Escribí el nombre del reactivo, aparato o material...">
+    <button onclick="buscarGeneral()"><i class="fas fa-search"></i> Buscar</button>
+  </div>
+
+  <div id="resultados"></div>
+
+  <div class="botones-categorias">
+    <button onclick="mostrarCategoria('reactivos')"><i class="fas fa-flask"></i> Reactivos</button>
+    <button onclick="mostrarCategoria('materiales')"><i class="fas fa-box"></i> Materiales</button>
+    <button onclick="mostrarCategoria('aparatos')"><i class="fas fa-cogs"></i> Aparatos</button>
+  </div>
+
+  <div id="lista" class="item-list"></div>
+
+  <script>
+    let inventario = {};
+
+
+
+fetch('/datos')
+  .then(res => res.json())
+  .then(data => {
+    inventario = {
+      reactivos: [],
+      materiales: [],
+      aparatos: []
+    };
+
+    data.forEach(item => {
+      const tipo = item.tipo?.toLowerCase();
+      if (inventario[tipo]) {
+        inventario[tipo].push(item);
+      }
+    });
+
+    console.log('Inventario organizado:', inventario); // Podés verlo en consola
+  });
+
+    function limpiarTexto(texto) {
+      return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    }
+
+    function buscarGeneral() {
+      const texto = limpiarTexto(document.getElementById('busquedaGeneral').value);
+      const contenedor = document.getElementById('resultados');
+      contenedor.innerHTML = '';
+
+      if (!texto) return;
+
+      const categorias = ['reactivos', 'materiales', 'aparatos'];
+
+      categorias.forEach(cat => {
+        const seccion = document.createElement('div');
+        seccion.className = `categoria-resultados ${cat}`;
+        const titulo = document.createElement('h3');
+        titulo.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+        seccion.appendChild(titulo);
+
+        let encontrados = [];
+
+        if (inventario[cat]) {
+          inventario[cat].forEach(item => {
+            if (limpiarTexto(item.nombre).includes(texto)) {
+              encontrados.push(item);
+              const div = document.createElement('div');
+              div.className = 'resultado';
+              div.innerHTML = `
+                <strong>${item.nombre}</strong><br>
+                ${item.propiedades ? '<b>Propiedades:</b> ' + item.propiedades + '<br>' : ''}
+                ${item.uso ? '<b>Uso:</b> ' + item.uso + '<br>' : ''}
+                ${item.usos ? '<b>Usos:</b> ' + item.usos + '<br>' : ''}
+                ${item.estado ? '<b>Estado:</b> ' + item.estado + '<br>' : ''}
+                ${item.ubicacion ? '<b>Ubicación:</b> ' + item.ubicacion + '<br>' : ''}
+                ${item.cantidad ? '<b>Cantidad:</b> ' + item.cantidad + '<br>' : ''}
+                ${item.cantidad_disponible ? '<b>Cantidad disponible:</b> ' + item.cantidad_disponible + '<br>' : ''}
+              `;
+              seccion.appendChild(div);
+            }
+          });
+        }
+
+        if (encontrados.length === 0) {
+          const vacio = document.createElement('p');
+          vacio.textContent = 'No se encontraron resultados';
+          seccion.appendChild(vacio);
+        }
+
+        contenedor.appendChild(seccion);
+      });
+    }
+
+    function mostrarCategoria(cat) {
+      const lista = document.getElementById('lista');
+      lista.innerHTML = '';
+
+      const items = inventario[cat].sort((a, b) => a.nombre.localeCompare(b.nombre));
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = `item ${cat}`;
+        div.textContent = item.nombre;
+        div.onclick = () => toggleDetalle(div, item, cat);
+        lista.appendChild(div);
+      });
+    }
+
+    function toggleDetalle(container, item, cat) {
+      const existing = container.querySelector('.details');
+      if (existing) {
+        container.removeChild(existing);
+        return;
+      }
+
+      const detalleDiv = document.createElement('div');
+      detalleDiv.className = 'details';
+
+      let html = `<h3>${item.nombre}</h3><ul>`;
+      if (cat === 'reactivos') {
+        html += `<li><b>Propiedades:</b> ${item.propiedades || '—'}</li>`;
+        html += `<li><b>Precauciones:</b> ${item.precauciones || '—'}</li>`;
+        html += `<li><b>Ubicación:</b> ${item.ubicacion || '—'}</li>`;
+        html += `<li><b>Usos:</b> ${item.usos || '—'}</li>`;
+        html += `<li><b>Estado:</b> ${item.estado || '—'}</li>`;
+        html += `<li><b>Cantidad disponible:</b> ${item.cantidad_disponible || '—'}</li>`;
+      } else if (cat === 'materiales') {
+        html += `<li><b>Cantidad:</b> ${item.cantidad || '—'}</li>`;
+        html += `<li><b>Material:</b> ${item.material || '—'}</li>`;
+        html += `<li><b>Uso:</b> ${item.uso || '—'}</li>`;
+        html += `<li><b>Ubicación:</b> ${item.ubicacion || '—'}</li>`;
+        html += `<li><b>Estado:</b> ${item.estado || '—'}</li>`;
+        html += `<li><b>Precauciones:</b> ${item.precauciones || '—'}</li>`;
+      } else if (cat === 'aparatos') {
+        html += `<li><b>Funcionamiento:</b> ${item.funcionamiento || '—'}</li>`;
+        html += `<li><b>Uso:</b> ${item.uso || '—'}</li>`;
+        html += `<li><b>Ubicación:</b> ${item.ubicacion || '—'}</li>`;
+        html += `<li><b>Estado:</b> ${item.estado || '—'}</li>`;
+        html += `<li><b>Precaución:</b> ${item.precauciones || '—'}</li>`;
+      }
+      html += '</ul>';
+
+      detalleDiv.innerHTML = html;
+      container.appendChild(detalleDiv);
+    }
+  </script>
+</body>
+</html>
